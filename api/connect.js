@@ -1,9 +1,11 @@
-// POST /connect  (direwrite Vercel: /connect -> /api/connect)
+// POST /connect  (rewrite Vercel: /connect -> /api/connect)
 // Body JSON: { "key": "XXXX-XXXX-XXXX-XXXX", "hwid": "ID-PERANGKAT-UNIK" }
 // Aplikasi kamu memanggil endpoint ini untuk memvalidasi key + mengunci HWID.
-import { db, send, clientIp } from '../lib/core.js';
+import { db, send, clientIp, safe } from '../lib/core.js';
 
-export default async function handler(req, res) {
+export default safe(handler);
+
+async function handler(req, res) {
   if (req.method !== 'POST') {
     return send(res, 405, { ok: false, code: 405, error: 'Gunakan metode POST' });
   }
