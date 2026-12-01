@@ -47,7 +47,17 @@ async function api(path, body) {
     },
     body: body ? JSON.stringify(body) : undefined,
   });
-  const data = await res.json().catch(() => ({ ok: false, error: 'Respons server tidak valid' }));
+  const text = await res.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    // Server tidak membalas JSON: biasanya API tidak jalan (dibuka sebagai file statis / live server)
+    const hint = res.status === 404
+      ? 'Endpoint API tidak ditemukan. Jalankan lewat "vercel dev" atau deploy ke Vercel, jangan buka index.html langsung.'
+      : `Server membalas bukan JSON (HTTP ${res.status}). Cek Logs di Vercel dan pastikan env SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SESSION_SECRET sudah diisi.`;
+    throw new Error(hint);
+  }
   if (!res.ok || data.ok === false) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
 }
