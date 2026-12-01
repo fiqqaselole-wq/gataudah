@@ -1,0 +1,6 @@
+{
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/connect", "destination": "/api/connect" }
+  ]
+}
