@@ -1,18 +1,10 @@
 // POST /api/admin  Header: Authorization: Bearer <token>
 // Body: { "action": "...", ...parameter }
-//
-// action:
-//   list_keys      -> daftar semua key + jumlah device terpakai
-//   list_users     -> daftar perangkat (HWID) yang memakai key
-//   create_key     -> { mode: "random" | "custom", key?, label, role, max_devices, expires_at? }
-//   ban            -> { id, banned: true|false, reason? }
-//   reset_hwid     -> { id }  (hapus semua perangkat terkunci pada key)
-//   delete_device  -> { activation_id }
-//   delete_key     -> { id }
-//   delete_all     -> hapus semua key kecuali key admin yang sedang dipakai
-import { db, send, bearer, verifyToken, currentLicense, randomKey } from '../lib/core.js';
+import { db, send, bearer, verifyToken, currentLicense, randomKey, safe } from '../lib/core.js';
 
-export default async function handler(req, res) {
+export default safe(handler);
+
+async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'Gunakan metode POST' });
 
   const payload = verifyToken(bearer(req));
@@ -79,3 +71,46 @@ export default async function handler(req, res) {
 
       case 'ban': {
         if (body.id === me.id) return send(res, 400, { ok: false, error: 'Tidak bisa mem-ban key sendiri' });
+        const { error } = await supa
+          .from('license_keys')
+          .update({
+            banned: !!body.banned,
+            ban_reason: body.banned ? (body.reason || null) : null,
+          })
+          .eq('id', body.id);
+        if (error) throw error;
+        return send(res, 200, { ok: true });
+      }
+
+      case 'reset_hwid': {
+        const { error } = await supa.from('activations').delete().eq('key_id', body.id);
+        if (error) throw error;
+        return send(res, 200, { ok: true });
+      }
+
+      case 'delete_device': {
+        const { error } = await supa.from('activations').delete().eq('id', body.activation_id);
+        if (error) throw error;
+        return send(res, 200, { ok: true });
+      }
+
+      case 'delete_key': {
+        if (body.id === me.id) return send(res, 400, { ok: false, error: 'Tidak bisa menghapus key sendiri' });
+        const { error } = await supa.from('license_keys').delete().eq('id', body.id);
+        if (error) throw error;
+        return send(res, 200, { ok: true });
+      }
+
+      case 'delete_all': {
+        const { error } = await supa.from('license_keys').delete().neq('id', me.id);
+        if (error) throw error;
+        return send(res, 200, { ok: true });
+      }
+
+      default:
+        return send(res, 400, { ok: false, error: 'Action tidak dikenal' });
+    }
+  } catch (err) {
+    return send(res, 500, { ok: false, error: 'Server error', detail: err.message });
+  }
+}
